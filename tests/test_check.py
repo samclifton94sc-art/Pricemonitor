@@ -160,7 +160,7 @@ def test_failure_warning_sent_once_after_three_failures_and_reset_on_success(env
     config = make(ONE_ITEM)
     url = "https://shop.example/coffee"
     shop.set(url, error=ExtractError("blocked by the site's bot protection (HTTP 403)"))
-    assert run(config, 0) == 1  # every page failed
+    assert run(config, 0) == 0  # a blocked shop doesn't fail the whole run
     run(config, 1)
     assert notifier.sent == []
     run(config, 2)
