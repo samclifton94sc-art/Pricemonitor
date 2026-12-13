@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Protocol
 from urllib.parse import urlparse
 
 from .config import Config, Item
@@ -17,6 +17,10 @@ from .report import ItemRow, write_summary
 from .store import Observation, append_history, load_history, load_state, save_state
 
 Fetcher = Callable[..., str]
+
+
+class Browser(Protocol):
+    def fetch(self, url: str, selector: str | None = None) -> str: ...
 
 
 @dataclass
@@ -40,6 +44,7 @@ def run_check(
     *,
     notifier: Notifier | None,
     fetch: Fetcher = fetch_html,
+    browser: Browser | None = None,
     dry_run: bool = False,
     now: datetime | None = None,
     sleep: Callable[[float], None] = time.sleep,
@@ -70,8 +75,8 @@ def run_check(
                 sleep(settings.request_delay_seconds)
             first_request = False
             try:
-                html = fetch(source.url, accept_language=settings.accept_language)
-                result = extract_price(html, source.selector)
+                result, via = read_page(source.url, source.selector, fetch, browser,
+                                        settings.accept_language, item.name)
             except ExtractError as exc:
                 pages_failed += 1
                 outcome.errors.append(f"{shop_name(source.url)}: {exc}")
@@ -85,7 +90,8 @@ def run_check(
             observations.append(Observation(now, item.id, source.url, result.price,
                                              result.currency, result.in_stock))
             stock = "" if result.in_stock is not False else " (out of stock)"
-            print(f"  ✓ {item.name} @ {shop_name(source.url)}: {money(result.price, result.currency)}{stock}")
+            print(f"  ✓ {item.name} @ {shop_name(source.url)}{via}: "
+                  f"{money(result.price, result.currency)}{stock}")
 
         buyable = [(url, r) for url, r in found if r.in_stock is not False]
         if not buyable:
@@ -110,6 +116,21 @@ def run_check(
 
     print(f"\nRead {pages_read} page(s), {pages_failed} failed.")
     return 1 if pages_read == 0 and pages_failed > 0 else 0
+
+
+def read_page(url: str, selector: str | None, fetch: Fetcher, browser: Browser | None,
+              accept_language: str | None, label: str) -> tuple[PriceResult, str]:
+    """Read a price with a plain download, retrying in Chrome if that's blocked."""
+    try:
+        return extract_price(fetch(url, accept_language=accept_language), selector), ""
+    except ExtractError as exc:
+        if browser is None or not exc.retry_in_browser:
+            raise
+        print(f"  … {label} @ {shop_name(url)}: {exc}; trying Chrome")
+        try:
+            return extract_price(browser.fetch(url, selector), selector), " (via Chrome)"
+        except ExtractError as browser_exc:
+            raise ExtractError(f"{exc}; in Chrome: {browser_exc}") from None
 
 
 def _send_deal(outcome: ItemOutcome, state: dict, notifier: Notifier | None,

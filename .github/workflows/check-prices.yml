@@ -29,8 +29,13 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # Google Chrome is preinstalled on GitHub's Ubuntu machines; xvfb gives it a
+      # virtual screen, so blocked pages can be retried in a normal (not headless) window.
+      - name: Make sure a virtual display is available
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+
       - name: Check prices
-        run: python -m pricewatch check
+        run: xvfb-run --auto-servernum python -m pricewatch check
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
 

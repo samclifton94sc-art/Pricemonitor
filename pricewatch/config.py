@@ -29,6 +29,8 @@ class Settings:
     request_delay_seconds: float = 3.0
     # Sent as the Accept-Language header, e.g. "en-GB,en;q=0.9". Empty: browser default.
     accept_language: str | None = None
+    # Retry pages that block plain downloads (or hide the price) in real Chrome.
+    browser_fallback: bool = True
     ntfy_server: str = "https://ntfy.sh"
 
 
@@ -94,7 +96,11 @@ def _load_settings(raw: dict) -> Settings:
         default = getattr(Settings, key)
         if value is None:
             values[key] = default
-        elif isinstance(default, (int, float)) and not isinstance(default, bool):
+        elif isinstance(default, bool):
+            if not isinstance(value, bool):
+                raise ConfigError(f"setting `{key}` should be true or false, not {value!r}")
+            values[key] = value
+        elif isinstance(default, (int, float)):
             try:
                 values[key] = type(default)(value)
             except (TypeError, ValueError):
