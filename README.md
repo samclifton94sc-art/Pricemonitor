@@ -75,17 +75,23 @@ NTFY_TOPIC=your-topic python -m pricewatch test-notify
 ```
 
 `try` shows the price found on a page, which is handy before adding a link.
+Add `--browser` to load the page straight in Chrome.
 `check --dry-run` runs a full check without saving or notifying. Run the tests
 with `pip install pytest` then `pytest`.
 
 ## Limits
 
 - **Bot protection.** Some big retailers (Amazon, many supermarkets) block
-  automated visits from cloud servers like GitHub's. Those links show
-  "blocked by the site's bot protection" in the summary. Most smaller and
-  mid-size shops are fine.
-- **Prices loaded by JavaScript.** If a page only shows its price after scripts
-  run, and it has no product data for Google, this tool can't see the price.
+  automated visits. When a page is blocked, or shows no price, the check
+  retries it once in Google Chrome. That gets past bot checks that look for
+  scripts, but not shops that refuse GitHub's servers outright; those show
+  "blocked even in a real browser" in the summary. Getting around a shop's
+  block may go against its terms of use. To turn the Chrome retry off, set
+  `browser_fallback: false` under `settings` in `items.yaml`.
+- **Prices loaded by JavaScript.** The Chrome retry also covers pages whose
+  price only appears after their scripts run. Use `selector` if the price still
+  isn't found.
+- **Run time.** Each page retried in Chrome adds up to about 30 seconds to a check.
 - **This repo is public.** Your item list and price history are visible to
   anyone. Your ntfy topic is not, because it lives in a secret. To keep the
   list private, switch the repo to private under Settings → General. Private

@@ -38,7 +38,15 @@ CURRENCY_SIGNS = {
 
 
 class ExtractError(Exception):
-    """The page could not be fetched, or no price was found on it."""
+    """The page could not be fetched, or no price was found on it.
+
+    retry_in_browser marks failures a real browser might get past: a bot check,
+    or a page whose price only appears once its scripts have run.
+    """
+
+    def __init__(self, message: str, *, retry_in_browser: bool = False):
+        super().__init__(message)
+        self.retry_in_browser = retry_in_browser
 
 
 @dataclass
@@ -77,7 +85,7 @@ def fetch_html(url: str, *, accept_language: str | None = None, timeout: int = 3
             error = ExtractError(f"the site returned HTTP {status}")
             continue
         if status in (401, 403, 429) or (status >= 500 and _looks_like_bot_check(resp.text)):
-            raise ExtractError(f"blocked by the site's bot protection (HTTP {status})")
+            raise ExtractError(f"blocked by the site's bot protection (HTTP {status})", retry_in_browser=True)
         if status >= 400:
             raise ExtractError(f"the site returned HTTP {status}")
         return resp.text
@@ -100,7 +108,7 @@ def extract_price(html: str, selector: str | None = None) -> PriceResult:
     if selector:
         el = soup.select_one(selector)
         if el is None:
-            raise ExtractError(f"the selector {selector!r} matched nothing on the page")
+            raise ExtractError(f"the selector {selector!r} matched nothing on the page", retry_in_browser=True)
         raw = el.get("content") or el.get_text(" ", strip=True)
         price = parse_price(raw)
         if price is None:
@@ -115,8 +123,8 @@ def extract_price(html: str, selector: str | None = None) -> PriceResult:
             return result
 
     if _looks_like_bot_check(html):
-        raise ExtractError("got a bot-check page instead of the product")
-    raise ExtractError("no price found on the page; add a `selector` for this site")
+        raise ExtractError("got a bot-check page instead of the product", retry_in_browser=True)
+    raise ExtractError("no price found on the page; add a `selector` for this site", retry_in_browser=True)
 
 
 def _from_jsonld(soup: BeautifulSoup) -> PriceResult | None:

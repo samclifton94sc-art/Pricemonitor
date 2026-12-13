@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from pricewatch.check import run_check
+from pricewatch.check import read_page, run_check
 from pricewatch.config import ConfigError, load_config
 from pricewatch.extract import ExtractError
 from pricewatch.store import load_history, load_state
@@ -230,3 +230,46 @@ def test_target_accepts_currency_text(tmp_path):
     path = tmp_path / "items.yaml"
     path.write_text("items:\n  - name: A\n    url: https://a.example\n    target: '£1,200'\n")
     assert load_config(path).items[0].target == 1200.0
+
+
+class FakeBrowser:
+    def __init__(self, page=None, error=None):
+        self.page, self.error, self.calls = page, error, []
+
+    def fetch(self, url, selector=None):
+        self.calls.append(url)
+        if self.error:
+            raise self.error
+        return self.page
+
+
+def test_read_page_retries_blocked_pages_in_browser():
+    def blocked(url, accept_language=None):
+        raise ExtractError("blocked by the site's bot protection (HTTP 403)", retry_in_browser=True)
+
+    browser = FakeBrowser(page=product_page(9.5))
+    result, via = read_page("https://shop.example/x", None, blocked, browser, None, "X")
+    assert (result.price, via, browser.calls) == (9.5, " (via Chrome)", ["https://shop.example/x"])
+
+    browser = FakeBrowser(error=ExtractError("blocked even in a real browser (HTTP 403)"))
+    with pytest.raises(ExtractError, match=r"HTTP 403\); in Chrome: blocked even in a real browser"):
+        read_page("https://shop.example/x", None, blocked, browser, None, "X")
+
+
+def test_read_page_does_not_use_browser_for_missing_pages():
+    def missing(url, accept_language=None):
+        raise ExtractError("the site returned HTTP 404")
+
+    browser = FakeBrowser(page=product_page(9.5))
+    with pytest.raises(ExtractError, match="404"):
+        read_page("https://shop.example/x", None, missing, browser, None, "X")
+    assert browser.calls == []
+
+
+def test_browser_fallback_setting(tmp_path):
+    path = tmp_path / "items.yaml"
+    path.write_text("settings: {browser_fallback: false}\n")
+    assert load_config(path).settings.browser_fallback is False
+    path.write_text("settings: {browser_fallback: 'no'}\n")
+    with pytest.raises(ConfigError, match="true or false"):
+        load_config(path)

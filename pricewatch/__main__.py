@@ -6,7 +6,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from .check import run_check, shop_name
+from .browser import BrowserFetcher, browser_available
+from .check import read_page, run_check, shop_name
 from .config import ConfigError, Settings, load_config
 from .deals import money
 from .extract import ExtractError, extract_price, fetch_html
@@ -25,11 +26,12 @@ def main(argv: list[str] | None = None) -> int:
     trial = sub.add_parser("try", parents=[common], help="show the price found on one product page")
     trial.add_argument("url")
     trial.add_argument("--selector", help="CSS selector for the price, if the automatic reader misses it")
+    trial.add_argument("--browser", action="store_true", help="go straight to Chrome")
     sub.add_parser("test-notify", parents=[common], help="send a test notification to your phone")
     args = parser.parse_args(argv)
 
     if args.command == "try":
-        return _try(args.url, args.selector, _settings_or_default(args.config))
+        return _try(args.url, args.selector, _settings_or_default(args.config), args.browser)
 
     try:
         config = load_config(args.config)
@@ -46,7 +48,21 @@ def main(argv: list[str] | None = None) -> int:
         print("Sent." if ok else "Sending failed.")
         return 0 if ok else 1
 
-    return run_check(config, Path(args.data), notifier=notifier, dry_run=args.dry_run)
+    browser = _make_browser(config.settings)
+    try:
+        return run_check(config, Path(args.data), notifier=notifier, browser=browser, dry_run=args.dry_run)
+    finally:
+        if browser:
+            browser.close()
+
+
+def _make_browser(settings: Settings, force: bool = False) -> BrowserFetcher | None:
+    if not (settings.browser_fallback or force):
+        return None
+    if not browser_available():
+        print("(Chrome fallback is off: install requirements.txt to turn it on.)")
+        return None
+    return BrowserFetcher(accept_language=settings.accept_language)
 
 
 def _settings_or_default(path: str) -> Settings:
@@ -56,15 +72,25 @@ def _settings_or_default(path: str) -> Settings:
         return Settings()
 
 
-def _try(url: str, selector: str | None, settings: Settings) -> int:
+def _try(url: str, selector: str | None, settings: Settings, force_browser: bool) -> int:
+    browser = _make_browser(settings, force=force_browser)
+    if force_browser and browser is None:
+        print("Chrome isn't available: install requirements.txt first.", file=sys.stderr)
+        return 2
     try:
-        result = extract_price(fetch_html(url, accept_language=settings.accept_language), selector)
+        if force_browser:
+            result, via = extract_price(browser.fetch(url, selector), selector), " via Chrome"
+        else:
+            result, via = read_page(url, selector, fetch_html, browser, settings.accept_language, "page")
     except ExtractError as exc:
         print(f"{shop_name(url)}: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if browser:
+            browser.close()
     stock = {True: "yes", False: "no", None: "unknown"}[result.in_stock]
     print(f"Title:    {result.title or '?'}")
-    print(f"Price:    {money(result.price, result.currency)}   (found in {result.source})")
+    print(f"Price:    {money(result.price, result.currency)}   (found in {result.source}{via})")
     print(f"In stock: {stock}")
     if result.was_price:
         print(f"Was:      {money(result.was_price, result.currency)}")
