@@ -1,0 +1,35 @@
+# Things to watch. After editing this file on GitHub, the next scheduled check
+# picks the changes up; or run the "Check prices" workflow by hand from the
+# Actions tab.
+#
+# You'll get a phone notification when an item's price:
+#   - is at or below its `target` (if you set one), or
+#   - is `drop_percent` below its usual price (the median over `history_days`), or
+#   - is the lowest in `history_days`.
+# The last two need `min_history_days` of history first. Each deal is announced
+# once; you hear again only if the price drops further, or after the deal ends
+# and a new one starts.
+
+settings:
+  drop_percent: 15
+  history_days: 90
+  min_history_days: 7
+  # accept_language: "en-GB,en;q=0.9"   # uncomment if a shop shows the wrong country or currency
+
+items:
+  # One link:
+  # - name: Coffee beans 1kg
+  #   url: https://www.example-shop.com/products/coffee-beans-1kg
+  #   target: 12.00
+  #
+  # The same product at several shops (you're told the cheapest):
+  # - name: Toothbrush heads 8-pack
+  #   urls:
+  #     - https://www.shop-one.example/toothbrush-heads-8
+  #     - https://www.shop-two.example/p/12345
+  #   drop_percent: 20        # this item only: alert at 20% off instead of 15%
+  #
+  # If the price isn't found automatically, point at it with a CSS selector:
+  # - name: Running socks
+  #   url: https://www.small-shop.example/socks
+  #   selector: ".product-price .amount"
