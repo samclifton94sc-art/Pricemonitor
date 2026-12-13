@@ -14,9 +14,13 @@ settings:
   drop_percent: 15
   history_days: 90
   min_history_days: 7
-  # accept_language: "en-GB,en;q=0.9"   # uncomment if a shop shows the wrong country or currency
+  accept_language: "en-AU,en;q=0.9"   # ask shops for Australian pages and prices
 
 items:
+  - name: Musashi Shred & Burn Chocolate 2kg
+    url: https://www.chemistwarehouse.com.au/buy/93125/musashi-shred-and-burn-chocolate-2kg
+    # target: 70.00   # optional: alert whenever it's at or below this price
+
   # One link:
   # - name: Coffee beans 1kg
   #   url: https://www.example-shop.com/products/coffee-beans-1kg
