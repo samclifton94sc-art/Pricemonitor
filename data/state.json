@@ -1,4 +1,10 @@
 {
   "alerts": {},
-  "failures": {}
+  "failures": {
+    "https://www.chemistwarehouse.com.au/buy/93125/musashi-shred-and-burn-chocolate-2kg": {
+      "count": 1,
+      "error": "no price found on the page; add a `selector` for this site; in Chrome: blocked even in a real browser (HTTP 403)",
+      "warned": false
+    }
+  }
 }
