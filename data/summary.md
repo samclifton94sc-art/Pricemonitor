@@ -1,6 +1,6 @@
 # Prices
 
-Last checked 22 Dec 2026, 20:00 UTC. Usual is the median price over the last 90 days.
+Last checked 23 Dec 2026, 08:22 UTC. Usual is the median price over the last 90 days.
 
 | Item | Now | Usual | Lowest | Target | Shop | Notes |
 |---|---|---|---|---|---|---|
