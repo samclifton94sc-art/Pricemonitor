@@ -49,7 +49,8 @@ def run_check(
     now: datetime | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    """Returns a process exit code: 1 only if every page failed (e.g. no network)."""
+    """Returns a process exit code. Pages that fail don't fail the run: they are reported
+    in data/summary.md and, after a few failed checks in a row, on your phone."""
     now = now or datetime.now(timezone.utc).replace(microsecond=0)
     settings = config.settings
     history_path, state_path = data_dir / "history.csv", data_dir / "state.json"
@@ -115,7 +116,7 @@ def run_check(
         write_summary(data_dir / "summary.md", rows, now, settings.history_days)
 
     print(f"\nRead {pages_read} page(s), {pages_failed} failed.")
-    return 1 if pages_read == 0 and pages_failed > 0 else 0
+    return 0
 
 
 def read_page(url: str, selector: str | None, fetch: Fetcher, browser: Browser | None,
